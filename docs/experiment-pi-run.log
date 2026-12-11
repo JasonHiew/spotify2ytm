@@ -1,0 +1,117 @@
+Built the full dashboard and resolver in `/home/hermes/workspace/spotify2ytm`. No git commands, no deploy, no files touched outside the project.
+
+## What is there
+
+- `api/resolve.js` with query parsing, JSON error mapping (`400/404/502/504`), 30 min / 200 entry cache, and the required `s-maxage` headers.
+- `lib/spotify.mjs`: canonical link parsing, `intl-xx` and query stripping, URI/ID/short-link handling, embed `__NEXT_DATA__` parsing, oEmbed fallback.
+- `lib/youtube.mjs`: `ytInitialData` extraction, renderer walking, duration parsing, title normalisation, Jaccard plus Damerau-Levenshtein ranking, artist/Topic/duration boosts, penalty words, confidence rules.
+- `lib/resolve.mjs`: track resolution, 50-track collections with concurrency 4, 45 s collection budget, per-track retries, free-text search.
+- `public/` dashboard with all required states, copy controls, clean-link strip, alternatives disclosure, tracklist, and 8-item `s2y.history` history.
+- `test/fixtures/yt-search-rick.json` saved from the real YouTube result page.
+- Offline parser/ranking tests plus a live handler test.
+
+## Acceptance checks
+
+### 1. `node --test test/`
+
+```text
+ℹ tests 26
+ℹ suites 0
+ℹ pass 26
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1316.398707
+```
+
+### 2. Track probe
+
+```json
+{
+  "kind": "track",
+  "input.clean": "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT",
+  "best.confidence": "medium",
+  "best.videoId": "dQw4w9WgXcQ",
+  "best.ytMusicUrl": "https://music.youtube.com/watch?v=dQw4w9WgXcQ",
+  "alternatives": 4
+}
+```
+
+### 3. Album probe
+
+```json
+{
+  "kind": "album",
+  "name": "Whenever You Need Somebody",
+  "tracks.length": 10,
+  "matched": 10,
+  "total": 10,
+  "unmatched": 0
+}
+```
+
+### 4. Stubbed handler test
+
+```text
+✔ empty query returns JSON 400 BAD_INPUT
+✔ an invalid Spotify URL returns JSON 400 BAD_INPUT
+✔ live track request returns 200 with a resolved YouTube Music link
+ℹ tests 3
+ℹ pass 3
+ℹ fail 0
+```
+
+### 5. Syntax and no-CDN check
+
+```text
+node --check public/app.js + lib/*.mjs: ok
+http refs in index.html: 0
+```
+
+Index references only `favicon.svg`, `styles.css`, and `app.js`.
+
+### 6. Final tree
+
+The exact `find . -type f -not -path '*/node_modules/*' | sort` also lists `.git/` internals. Project files:
+
+```text
+./.gitignore
+./README.md
+./api/resolve.js
+./docs/brief.md
+./docs/experiment-pi-run.log
+./lib/http.mjs
+./lib/resolve.mjs
+./lib/spotify.mjs
+./lib/youtube.mjs
+./package.json
+./public/app.js
+./public/favicon.svg
+./public/index.html
+./public/styles.css
+./scripts/probe.mjs
+./test/fixtures/yt-search-rick.json
+./test/handler.test.mjs
+./test/parse.test.mjs
+./test/score.test.mjs
+./vercel.json
+```
+
+## Extra verification
+
+- Real headless Chrome at 1200 px and 360 px, against a local server serving the actual handler and `public/`:
+  - track resolved to `https://music.youtube.com/watch?v=dQw4w9WgXcQ`
+  - album showed `10 of 10 matched` with 10 rows
+  - free text returned 12 rows
+  - `document.documentElement.scrollWidth === innerWidth` at 360 px
+  - no browser exceptions or console errors
+- jsdom pass covered copy confirmation, busy state, low confidence, `NOT_FOUND`, `UPSTREAM`, `TIMEOUT`, collection rows, copy-all, free text, paste auto-resolve, history click, and clear.
+- Contrast measured from the actual palette: body `16.52:1`, muted on surface `6.93:1`, placeholder on input `7.18:1`, control borders `3.26:1` / `3.38:1`, lime on charcoal `15.03:1`.
+- `impeccable detect --json public/index.html public/styles.css public/app.js` returns `[]`.
+
+## Implementation notes
+
+- YouTube search uses Node's HTTP/1.1 client rather than undici's HTTP/2 session. Under four concurrent album searches, YouTube closed the HTTP/2 session after roughly five requests, causing intermittent misses. HTTP/1.1 resolves the full 10-track album reliably in about 2 to 3 seconds.
+- Track `spotify.album` is `null` because the public Spotify embed entity does not expose the album name. The UI omits it when absent.
+- `lib/http.mjs` still provides `fetchWithTimeout` and `cachedFetch` for Spotify; YouTube search intentionally bypasses HTML caching so a bad/consent page cannot get stuck in cache.

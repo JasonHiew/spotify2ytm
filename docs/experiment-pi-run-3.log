@@ -1,0 +1,35 @@
+Done. Three files changed: `public/app.js`, `public/styles.css`, `public/index.html`.
+
+**What changed**
+
+- `altRow()` now gives each "Other matches" copy button `aria-label`/`title` = `Copy YouTube Music link for <track title>`. One note: in this checkout those buttons already carried a visible `Copy` label, so the "empty innerText" measurement in the card was not reproducible here — the naming gap was real regardless, and the accessible name now identifies the track.
+- Hardened `confirmCopy()`: sets the `is-copied` state on every path and swaps the glyph to a check for icon-only buttons; added an `sr-only` `role="status"` region (`#copy-status`) so copy success/failure is announced, not just the visible label text.
+- Checked every other icon-only control: the two collection/search row external links already had `ariaLabel`; no unnamed buttons remain.
+- Added a single `@media (pointer: coarse)` block: `.btn-compact` → `min-height:44px` + padding, `.btn-icon` → 44×44, and `.secondary a`, `.linkbtn`, `.track-search`, `.history-item`, `.alternatives summary` → inline-flex, centred, `min-height:44px` (`.linkbtn` also `min-width:44px`). Desktop rules untouched.
+
+**Verification** (headless Chrome via CDP, `Emulation.setTouchEmulationEnabled` + mobile metrics; real page at 127.0.0.1:4173 resolving `https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT`, details opened)
+
+1. 390px, coarse pointer — every visible `button, a` ≥ 44:
+
+```
+ALL 12: button[Paste]=52h/175w | button[Find it]=52h/175w | button[Copy]=44h/88w | a[YouTube Music]=52h/186w | button[Copy link]=52h/140w | a[on YouTube]=44h/79w | button[Copy YouTube link]=44h/138w | button[Copy]=44h/86w | button[Copy]=44h/86w | button[Copy]=44h/86w | button[Clear]=44h/49w | button[Never Gonna Give You Up TRACK]=44h/358w
+SHORT(<44) 0: none
+UNNAMED 0: none
+```
+
+Accessible names from the Chrome accessibility tree:
+
+```
+AX BUTTON NAMES: ["Clear","Paste","Find it","Copy","Copy link","Copy YouTube link","Never Gonna Give You Up TRACK","Copy YouTube Music link for Never Gonna Give You Up (2022 Remaster)","Copy YouTube Music link for Rick Astley - Never Gonna Give You Up (Official Animated Video)","Copy YouTube Music link for Rick Astley - Never Gonna Give You Up"]
+UNNAMED AX BUTTONS: 0
+```
+
+2. 1280px — same controls, current heights kept exactly (32 / 21 / 21 / 32×3 / 21 / 41):
+
+```
+ALL 12: button[Paste]=52h/109w | button[Find it]=52h/116w | button[Copy]=32h/80w | a[YouTube Music]=52h/186w | button[Copy link]=52h/140w | a[on YouTube]=21h/79w | button[Copy YouTube link]=21h/126w | button[Copy]=32h/78w | button[Copy]=32h/78w | button[Copy]=32h/78w | button[Clear]=21h/37w | button[Never Gonna Give You Up TRACK]=41h/832w
+```
+
+3. `node --check public/app.js` → `app.js syntax OK`; `node --test test/` → `tests 33 / pass 33 / fail 0`.
+
+4. At 390: `scrollWidth 390 innerWidth 390 -> true`. Also checked the album page (`6XhjNHCyCDyyGJRM5mg40G`) at 390: 26 controls, all 44, no overflow; and no overlapping rects or elements outside the viewport on the track result.

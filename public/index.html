@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <title>Spotify to YouTube Music</title>
+    <meta
+      name="description"
+      content="Paste a Spotify link and get the matching YouTube Music link for tracks, albums and playlists."
+    >
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="masthead">
+        <h1>Spotify to YouTube Music</h1>
+        <p class="lede">
+          Paste a Spotify link and get the matching YouTube Music link. Works for
+          tracks, albums and playlists.
+        </p>
+      </header>
+
+      <section class="resolver" aria-labelledby="resolver-label">
+        <h2 id="resolver-label" class="sr-only">Resolve a link</h2>
+        <form id="resolve-form" class="resolve-form" novalidate>
+          <div class="input-row">
+            <label class="sr-only" for="query">
+              Spotify link, URI, ID or song name
+            </label>
+            <input
+              id="query"
+              class="query"
+              name="q"
+              type="text"
+              inputmode="url"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              placeholder="open.spotify.com/track/..."
+              aria-describedby="idle-hint"
+            >
+            <button
+              id="paste-btn"
+              class="btn btn-secondary"
+              type="button"
+              data-icon="clipboard"
+            >
+              <span class="btn-label">Paste</span>
+            </button>
+            <button
+              id="find-btn"
+              class="btn btn-primary"
+              type="submit"
+              data-icon="search"
+            >
+              <span class="btn-label">Find it</span>
+            </button>
+          </div>
+          <div
+            id="progress"
+            class="progress"
+            role="progressbar"
+            aria-label="Resolving link"
+            hidden
+          ></div>
+        </form>
+
+        <p id="idle-hint" class="hint">
+          Paste a link, or type a song name to search YouTube.
+        </p>
+
+        <div id="strip" class="strip" hidden>
+          <div class="strip-main">
+            <span class="strip-label">Clean link</span>
+            <code id="clean-link" class="strip-link"></code>
+          </div>
+          <div class="strip-actions">
+            <span id="strip-note" class="strip-note">tracking removed</span>
+            <button
+              id="copy-clean"
+              class="btn btn-compact btn-secondary"
+              type="button"
+              data-icon="copy"
+              data-label="Copy"
+            >
+              <span class="btn-label">Copy</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section id="status" class="status" aria-live="polite" hidden></section>
+      <p id="copy-status" class="sr-only" role="status"></p>
+      <section id="result" class="output" aria-live="polite"></section>
+      <section id="collection" class="output" aria-live="polite"></section>
+      <section id="search" class="output" aria-live="polite"></section>
+
+      <section
+        id="history-section"
+        class="history"
+        aria-labelledby="history-label"
+        hidden
+      >
+        <div class="history-head">
+          <h2 id="history-label">Recent</h2>
+          <button id="clear-history" class="linkbtn" type="button">Clear</button>
+        </div>
+        <ol id="history-list" class="history-list"></ol>
+      </section>
+
+      <footer class="foot">
+        <p>
+          No account and no API keys. Metadata comes from Spotify's public embed,
+          matches come from a YouTube search.
+        </p>
+      </footer>
+    </main>
+  </body>
+</html>

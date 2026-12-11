@@ -1,0 +1,35 @@
+Both defects are fixed and verified.
+
+## What changed
+
+**Defect 1 — transport (`lib/youtube.mjs`)**
+- `searchVideos()` now POSTs the InnerTube JSON search (`youtubei/v1/search`, WEB client `2.20241201.01.00`) first and parses the same `videoRenderer` nodes via the unchanged `parseVideoRenderers`.
+- New `parseInnerTubeVideos()` drops candidates with a missing `lengthText` or a `LIVE` badge, then the existing scorer handles the rest.
+- The old HTML scrape is a once-only fallback on any non-200, JSON parse failure, zero usable renderers, or transport error. No retry loop.
+- `COLLECTION_BUDGET_MS` 45s → 90s, `COLLECTION_CONCURRENCY` 4 → 5, `vercel.json` `maxDuration` 60 → 120. Per-track budget and the low-confidence-no-answer rule are untouched.
+- README updated to match (endpoints, limits, fixture).
+
+**Defect 2 — input validation (`lib/spotify.mjs`, `lib/resolve.mjs`)**
+- New `externalUrl` flag: an `http`/`https` URL or bare `host.tld/path` with a non-Spotify host is no longer free text.
+- `resolveInput` returns `400 BAD_INPUT` with "That is not a Spotify link. Paste an open.spotify.com track, album or playlist link." for both that case and a Spotify-host URL with no `/<type>/<id>`.
+- Free text, bad `spotify:` URIs and non-22-char bare ids behave exactly as before.
+
+## Acceptance output (real, this session)
+
+1. `node --test test/` — **33 tests, 33 pass, 0 fail** (`duration_ms 1743`). New cases: `test/handler.test.mjs` non-Spotify URL → 400 `BAD_INPUT` with no `kind`/`results`; `test/innertube.test.mjs` parses `test/fixtures/yt-innertube-rick.json` (1,339,365 bytes, saved from a live 200) to 19 videos, top `dQw4w9WgXcQ`, and ranks it first.
+2. Playlist probe — `matched 47/50`, wall **12201 ms** (a prior run gave 46/50 in 7s). The 3 misses are genuine low-confidence results, not transport failures:
+   ```
+   unmatched: BbY WOW [low]; Dai Dai [low]; ATRAVESAO [low]
+   ```
+3. Album probe — `matched 10/10`, wall **1861 ms**.
+4. `https://example.com/foo`:
+   ```json
+   {"error":{"code":"BAD_INPUT","message":"That is not a Spotify link. Paste an open.spotify.com track, album or playlist link."}}
+   ```
+   exit 1, no search results.
+5. `kendrick lamar not like us` — `kind: "search"`, **12 results**, first `H58vbez_m4E`.
+6. `node --check` clean on all nine changed JS/MJS files, `vercel.json` parses.
+
+Extra verification of the actual defect: 16 `searchVideos` calls at concurrency 4 over the new path returned **16/16 `200`** (5 results each, 2.8s wall), versus the reported 11/16 failures on the scrape.
+
+Regression spot-check: the original track probe still resolves `4cOdK2wGLETKBW3PvgPWqT?si=abc123` to `dQw4w9WgXcQ`, `medium` confidence, clean link intact.
