@@ -4,10 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="dark">
-    <title>Spotify to YouTube Music</title>
+    <title>Spotify and YouTube Music links</title>
     <meta
       name="description"
-      content="Paste a Spotify link and get the matching YouTube Music link for tracks, albums and playlists."
+      content="Paste a Spotify or YouTube Music link and get the same thing on the other service. Tracks, albums and playlists."
     >
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="styles.css">
@@ -16,10 +16,9 @@
   <body>
     <main class="shell">
       <header class="masthead">
-        <h1>Spotify to YouTube Music</h1>
+        <h1>Spotify and YouTube Music links</h1>
         <p class="lede">
-          Paste a Spotify link and get the matching YouTube Music link. Works for
-          tracks, albums and playlists.
+          Paste either kind of link and get the other one. Tracks, albums and playlists.
         </p>
       </header>
 
@@ -28,7 +27,7 @@
         <form id="resolve-form" class="resolve-form" novalidate>
           <div class="input-row">
             <label class="sr-only" for="query">
-              Spotify link, URI, ID or song name
+              Spotify or YouTube Music link, URI, ID or song name
             </label>
             <input
               id="query"
@@ -39,7 +38,7 @@
               autocomplete="off"
               autocapitalize="off"
               spellcheck="false"
-              placeholder="open.spotify.com/track/..."
+              placeholder="open.spotify.com/track/... or music.youtube.com/watch?v=..."
               aria-describedby="idle-hint"
             >
             <button
@@ -69,7 +68,7 @@
         </form>
 
         <p id="idle-hint" class="hint">
-          Paste a link, or type a song name to search YouTube.
+          Paste a Spotify or YouTube Music link, or type a song name to search YouTube.
         </p>
 
         <div id="strip" class="strip" hidden>
@@ -113,8 +112,9 @@
 
       <footer class="foot">
         <p>
-          No account and no API keys. Metadata comes from Spotify's public embed,
-          matches come from a YouTube search.
+          No account needed. YouTube Music links resolve without keys; exact Spotify
+          matches use an optional free Spotify app. Metadata comes from each service's
+          public pages.
         </p>
       </footer>
     </main>

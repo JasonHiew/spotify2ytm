@@ -656,6 +656,14 @@ svg {
   font-size: 14px;
 }
 
+.action-note {
+  max-width: 62ch;
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
 .history {
   margin-top: 48px;
 }
@@ -738,12 +746,20 @@ svg {
   white-space: nowrap;
 }
 
-.history-type {
+.history-type,
+.history-tag {
   flex: 0 0 auto;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11px;
+  font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+.history-tag {
+  padding: 1px 6px;
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
 }
 
 .foot {

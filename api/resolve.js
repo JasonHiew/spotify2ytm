@@ -2,6 +2,7 @@
 
 import { ApiError } from '../lib/http.mjs';
 import { parseSpotifyInput } from '../lib/spotify.mjs';
+import { parseYouTubeInput } from '../lib/youtube-link.mjs';
 import { resolveInput } from '../lib/resolve.mjs';
 
 const CACHE_TTL_MS = 30 * 60 * 1000;
@@ -11,6 +12,8 @@ const CACHE_CONTROL = 'public, s-maxage=1800, stale-while-revalidate=3600';
 const cache = new Map();
 
 function cacheKey(query) {
+  const youtube = parseYouTubeInput(query);
+  if (youtube?.valid) return youtube.clean;
   const parsed = parseSpotifyInput(query);
   if (parsed.valid) return parsed.clean;
   return String(query || '').trim().toLowerCase();
@@ -68,7 +71,10 @@ export default async function handler(req, res) {
     sendJson(
       res,
       400,
-      errorBody('BAD_INPUT', 'Add ?q= with a Spotify link, URI, ID or a song name.'),
+      errorBody(
+        'BAD_INPUT',
+        'Add ?q= with a Spotify or YouTube Music link, a URI, an ID or a song name.',
+      ),
     );
     return;
   }

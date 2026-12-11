@@ -22,6 +22,9 @@ const ICON_PATHS = {
 const SPOTIFY_INPUT_RE =
   /^(?:spotify:(?:track|album|playlist|artist|episode|show):[0-9A-Za-z]{22}(?:[?#].*)?|(?:https?:\/\/)?(?:open\.spotify\.com|www\.open\.spotify\.com|play\.spotify\.com|spotify\.com|www\.spotify\.com|open\.spotify\.link|spotify\.link)\/\S+|[0-9A-Za-z]{22})$/i;
 
+const YOUTUBE_INPUT_RE =
+  /^(?:https?:\/\/)?(?:music\.youtube\.com|www\.youtube\.com|youtube\.com|m\.youtube\.com|youtu\.be)\/\S+$/i;
+
 const els = {
   form: document.getElementById('resolve-form'),
   input: document.getElementById('query'),
@@ -200,6 +203,14 @@ function looksLikeSpotify(value) {
   return SPOTIFY_INPUT_RE.test(String(value || '').trim());
 }
 
+function looksLikeYouTube(value) {
+  return YOUTUBE_INPUT_RE.test(String(value || '').trim());
+}
+
+function looksLikeLink(value) {
+  return looksLikeSpotify(value) || looksLikeYouTube(value);
+}
+
 function formatDuration(ms) {
   if (!Number.isFinite(ms) || ms <= 0) return '';
   const total = Math.round(ms / 1000);
@@ -271,8 +282,9 @@ function updateHint() {
   els.hint.hidden = false;
 
   if (!value) {
-    els.hint.textContent = 'Paste a link, or type a song name to search YouTube.';
-  } else if (looksLikeSpotify(value)) {
+    els.hint.textContent =
+      'Paste a Spotify or YouTube Music link, or type a song name to search YouTube.';
+  } else if (looksLikeLink(value)) {
     els.hint.textContent = 'Press Enter to resolve now, or wait a moment.';
   } else {
     els.hint.textContent = 'Press Enter to search YouTube for this.';
@@ -590,6 +602,242 @@ function searchRow(result) {
   return row;
 }
 
+function spotifyAltRow(track) {
+  const main = el('div', { class: 'alt-main' });
+  main.append(el('p', { class: 'alt-title', text: track.name || 'Untitled track' }));
+
+  const artists = Array.isArray(track.artists) ? track.artists.join(', ') : '';
+  const meta = [artists, formatDuration(track.durationMs), track.album]
+    .filter(Boolean)
+    .join(' · ');
+  if (meta) main.append(el('p', { class: 'alt-meta', text: meta }));
+
+  const row = el('li', { class: 'alt-row' });
+  row.append(main);
+  if (track.url) {
+    row.append(
+      button('Copy', {
+        class: 'btn btn-compact btn-secondary',
+        copy: track.url,
+        icon: 'copy',
+        iconSize: 14,
+        ariaLabel: `Copy Spotify link for ${track.name || 'this track'}`,
+        title: 'Copy Spotify link',
+      }),
+    );
+  }
+  return row;
+}
+
+function renderYouTubeTrack(data) {
+  const source = data.source || {};
+  const spotify = data.spotify || null;
+  const title = source.title || 'Unknown track';
+  const artist = source.artist || '';
+  const channel = source.channel || '';
+
+  const panel = el('div', { class: 'panel result is-entering' });
+  const head = el('div', { class: 'result-head' });
+  const meta = el('div', { class: 'result-meta' });
+
+  meta.append(el('h2', { class: 'result-title', text: title }));
+  if (artist) meta.append(el('p', { class: 'result-artist', text: artist }));
+
+  const facts = [];
+  if (channel && channel !== artist) facts.push(channel);
+  if (source.durationMs) facts.push(formatDuration(source.durationMs));
+  if (source.isLive) facts.push('Live');
+  if (facts.length) meta.append(el('p', { class: 'result-facts', text: facts.join(' · ') }));
+
+  head.append(coverNode(source.cover, title), meta);
+  panel.append(head);
+
+  const actions = el('div', { class: 'actions' });
+  const searchUrl = data.spotifySearchUrl || '';
+
+  if (spotify?.url) {
+    actions.append(
+      linkButton('Open on Spotify', spotify.url, {
+        class: 'btn btn-primary',
+        icon: 'external',
+      }),
+      button('Copy Spotify link', {
+        class: 'btn btn-secondary',
+        icon: 'copy',
+        copy: spotify.url,
+      }),
+    );
+  } else {
+    actions.append(
+      linkButton('Search Spotify', searchUrl, {
+        class: 'btn btn-primary',
+        icon: 'search',
+      }),
+      button('Copy search link', {
+        class: 'btn btn-secondary',
+        icon: 'copy',
+        copy: searchUrl,
+      }),
+    );
+  }
+  panel.append(actions);
+
+  if (!spotify?.url) {
+    panel.append(
+      el('p', {
+        class: 'action-note',
+        text: data.credentialsConfigured
+          ? 'No Spotify track matched closely enough, so this opens a search instead.'
+          : 'Exact match needs an optional Spotify API key, so this opens a search instead.',
+      }),
+    );
+  }
+  if (data.spotifyError) {
+    panel.append(el('p', { class: 'action-note', text: data.spotifyError }));
+  }
+
+  const secondary = el('div', { class: 'secondary' });
+  secondary.append(
+    el('a', {
+      href: source.url,
+      target: '_blank',
+      rel: 'noopener noreferrer',
+      text: 'on YouTube Music',
+    }),
+    el('span', { class: 'dot', text: '·' }),
+    button('Copy YouTube Music link', { class: 'linkbtn', copy: source.url }),
+  );
+  panel.append(secondary);
+
+  const alternatives = Array.isArray(data.alternatives) ? data.alternatives : [];
+  if (alternatives.length) {
+    const shown = alternatives.slice(0, 3);
+    const details = el('details', { class: 'alternatives' });
+    const summary = el('summary', {});
+    summary.append(
+      el('span', { text: 'Other Spotify matches' }),
+      el('span', { class: 'count', text: String(shown.length) }),
+    );
+    const list = el('ul', { class: 'alt-list' });
+    for (const alt of shown) list.append(spotifyAltRow(alt));
+    details.append(summary, list);
+    panel.append(details);
+  }
+
+  els.result.replaceChildren(panel);
+  els.result.hidden = false;
+}
+
+function reverseTrackRow(track) {
+  const row = el('div', { class: 'track-row', role: 'listitem' });
+  const main = el('div', { class: 'track-main' });
+  main.append(el('p', { class: 'track-title', text: track.title || 'Untitled track' }));
+  if (track.artist) main.append(el('p', { class: 'track-artist', text: track.artist }));
+
+  const actions = el('div', { class: 'track-actions' });
+  if (track.spotifyUrl) {
+    actions.append(
+      button('Copy', {
+        class: 'btn btn-compact btn-secondary',
+        copy: track.spotifyUrl,
+        icon: 'copy',
+        iconSize: 14,
+        ariaLabel: `Copy Spotify link for ${track.title || 'this track'}`,
+      }),
+      linkButton('', track.spotifyUrl, {
+        class: 'btn btn-compact btn-icon btn-secondary',
+        icon: 'external',
+        iconSize: 15,
+        ariaLabel: `Open ${track.title || 'this track'} on Spotify`,
+        title: 'Open on Spotify',
+      }),
+    );
+  } else {
+    actions.append(
+      el('a', {
+        class: 'track-search',
+        href: track.spotifySearchUrl,
+        target: '_blank',
+        rel: 'noopener noreferrer',
+        text: 'Search on Spotify',
+      }),
+    );
+  }
+
+  row.append(
+    main,
+    el('span', { class: 'track-dur', text: formatDuration(track.durationMs) }),
+    actions,
+  );
+  return row;
+}
+
+function renderYouTubePlaylist(data) {
+  const source = data.source || {};
+  const tracks = Array.isArray(data.tracks) ? data.tracks : [];
+  const title = source.name || 'YouTube Music playlist';
+  const matched = Number.isFinite(data.matched) ? data.matched : 0;
+  const total = Number.isFinite(data.total) ? data.total : tracks.length;
+
+  const panel = el('div', { class: 'panel collection is-entering' });
+  const head = el('div', { class: 'collection-head' });
+  const meta = el('div', { class: 'collection-meta' });
+
+  meta.append(el('h2', { class: 'collection-title', text: title }));
+  meta.append(
+    el('p', {
+      class: 'collection-stats',
+      text: data.credentialsConfigured
+        ? `${matched} of ${total} on Spotify`
+        : `${total} tracks`,
+    }),
+  );
+
+  head.append(coverNode(source.cover, title), meta);
+  panel.append(head);
+
+  const exactLinks = tracks.map((track) => track.spotifyUrl).filter(Boolean);
+  const searchLinks = tracks
+    .map((track) => track.spotifySearchUrl)
+    .filter(Boolean);
+  const allLinks = exactLinks.length ? exactLinks : searchLinks;
+
+  if (allLinks.length) {
+    const actions = el('div', { class: 'actions' });
+    actions.append(
+      button('Copy all links', {
+        class: 'btn btn-primary',
+        icon: 'copy',
+        copy: allLinks.join('\n'),
+      }),
+    );
+    panel.append(actions);
+  }
+
+  if (!data.credentialsConfigured) {
+    panel.append(
+      el('p', {
+        class: 'action-note',
+        text: 'Exact matches need an optional Spotify API key, so every row opens a Spotify search instead.',
+      }),
+    );
+  }
+  if (data.spotifyError) {
+    panel.append(el('p', { class: 'action-note', text: data.spotifyError }));
+  }
+
+  if (tracks.length) {
+    const list = el('div', { class: 'tracklist', role: 'list' });
+    for (const track of tracks) list.append(reverseTrackRow(track));
+    panel.append(list);
+  } else {
+    panel.append(el('p', { class: 'muted-copy', text: 'This playlist is empty.' }));
+  }
+
+  els.collection.replaceChildren(panel);
+  els.collection.hidden = false;
+}
+
 function renderSearch(data) {
   const results = Array.isArray(data.results) ? data.results : [];
   const panel = el('div', { class: 'panel search-panel is-entering' });
@@ -626,9 +874,9 @@ function renderError(code, message, query) {
   const bodies = {
     BAD_INPUT:
       message ||
-      'Paste a track, album or playlist link, a spotify: URI, or a 22 character ID.',
+      'Paste a track, album or playlist link from Spotify or YouTube Music, a spotify: URI, or a 22 character Spotify ID.',
     NOT_FOUND:
-      'It may have been deleted, made private, or copied incompletely. Open Spotify, use Share, and paste the link again.',
+      'It may have been deleted, made private, or copied incompletely. Open the app it came from, use Share, and paste the link again.',
     UPSTREAM: 'Spotify or YouTube did not answer. Try again in a moment.',
     TIMEOUT: 'The request ran out of time. Try again, or search YouTube Music directly.',
   };
@@ -709,13 +957,16 @@ function renderHistory() {
   els.historyList.replaceChildren();
 
   for (const item of items) {
+    const direction =
+      item.direction ||
+      (String(item.type || '').startsWith('youtube') ? 'YOUTUBE' : 'SPOTIFY');
     const main = el('span', { class: 'history-main' });
     main.append(
       el('span', {
         class: 'history-title',
         text: item.title || item.clean || 'Untitled',
       }),
-      el('span', { class: 'history-type', text: item.type || 'link' }),
+      el('span', { class: 'history-tag', text: direction }),
     );
 
     const buttonNode = el('button', {
@@ -737,11 +988,17 @@ function renderHistory() {
 }
 
 function pushHistory(data) {
-  if (!data?.input?.clean || !data.spotify) return;
+  if (!data?.input?.clean || (!data.spotify && !data.source)) return;
 
   const entry = {
-    title: data.spotify.name || data.input.raw || data.input.clean,
+    title:
+      data.spotify?.name ||
+      data.source?.title ||
+      data.source?.name ||
+      data.input.raw ||
+      data.input.clean,
     type: data.kind,
+    direction: String(data.kind || '').startsWith('youtube') ? 'YOUTUBE' : 'SPOTIFY',
     raw: data.input.clean,
     clean: data.input.clean,
     at: Date.now(),
@@ -755,6 +1012,8 @@ function pushHistory(data) {
 
 function renderResult(data) {
   if (data.kind === 'track') renderTrack(data);
+  else if (data.kind === 'youtube-track') renderYouTubeTrack(data);
+  else if (data.kind === 'youtube-playlist') renderYouTubePlaylist(data);
   else if (data.kind === 'search') renderSearch(data);
   else renderCollection(data);
 
@@ -770,7 +1029,7 @@ async function resolveCurrent() {
     clearOutputs();
     els.strip.hidden = true;
     els.hint.hidden = false;
-    els.hint.textContent = 'Paste a Spotify link or type a song name first.';
+    els.hint.textContent = 'Paste a Spotify or YouTube Music link, or type a song name first.';
     els.input.focus();
     return;
   }
@@ -853,7 +1112,7 @@ function init() {
     }
 
     const pasted = Date.now() - lastPasteAt < 600;
-    if (looksLikeSpotify(value) || pasted) {
+    if (looksLikeLink(value) || pasted) {
       const scheduled = value;
       state.debounceTimer = setTimeout(() => {
         if (els.input.value.trim() === scheduled) resolveCurrent();

@@ -1,0 +1,160 @@
+Implemented the reverse direction (YouTube / YouTube Music -> Spotify) without changing the forward result payload.
+
+## What changed
+
+- New `lib/similarity.mjs`: moved `normalizeTitle`, `damerauLevenshtein`, `titleSimilarity` (plus `fold`). `lib/youtube.mjs` imports and re-exports them, so forward scoring is unchanged.
+- New `lib/youtube-link.mjs`: YouTube URL parsing, canonical clean links, title/artist parsing, public metadata via InnerTube player / browse, oEmbed fallback, playlist page fallback.
+- New `lib/spotify-search.mjs`: client-credentials token cache, Spotify search, candidate ranking, search URLs, plain-language error sentences.
+- `lib/resolve.mjs`: YouTube track/playlist resolvers, YouTube-aware error mapping, reverse playlist concurrency and budget.
+- `api/resolve.js`: cache keys for YouTube clean links, updated input copy.
+- `public/app.js`, `public/index.html`, `public/styles.css`: two-way copy, reverse result cards, direction tags in history, new controls.
+- `README.md`: both directions, credentials, endpoints, contract.
+- Tests/fixture: `test/youtube-link.test.mjs`, `test/spotify-rank.test.mjs`, `test/fixtures/spotify-search-rick.json` (explicitly marked shape fixture).
+
+One parsing decision worth naming: when the side before the dash carries release chrome (`BELLAKEO (Video Oficial) - Peso Pluma, Anitta`), that side is the title and the other side is the artist. This handles the Latin upload convention without breaking `Artist - Title (Official Video)`.
+
+## Acceptance evidence
+
+### 1. Tests
+
+```
+$ node --test test/
+ℹ tests 52
+ℹ pass 52
+ℹ fail 0
+ℹ duration_ms 2010.434043
+```
+
+33 existing tests plus 19 new offline tests: every listed YouTube URL form, tracking strip, six title/artist cases, lockup playlist parsing, saved Spotify shape fixture ranking, credential header handling, and 429 messaging.
+
+### 2. Reverse track with `si`
+
+```
+kind: youtube-track
+input.clean: https://music.youtube.com/watch?v=dQw4w9WgXcQ
+input.hadTracking: true
+source.artist: Rick Astley
+source.title: Never Gonna Give You Up
+source.durationMs: 213000
+spotify: null
+spotifySearchUrl: https://open.spotify.com/search/Rick%20Astley%20Never%20Gonna%20Give%20You%20Up
+credentialsConfigured: false
+confidence: low
+```
+
+### 3. Short and www forms
+
+```
+https://youtu.be/dQw4w9WgXcQ?si=x
+-> kind youtube-track, clean https://music.youtube.com/watch?v=dQw4w9WgXcQ
+   artist Rick Astley, title Never Gonna Give You Up
+
+https://www.youtube.com/watch?v=GgyS2xBpSXg
+-> kind youtube-track, clean https://music.youtube.com/watch?v=GgyS2xBpSXg
+   artist Don Toliver
+   title VOGUE (feat. Tame Impala & FKA twigs)
+   featuredArtists ["Tame Impala","FKA twigs"]
+   spotify null, credentialsConfigured false
+```
+
+### 4. Reverse playlist
+
+```
+kind: youtube-playlist
+source.name: Popular Music Videos
+source.trackCount: 100
+total: 100
+matched: 0
+credentialsConfigured: false
+allHaveFields (title + artist + spotifySearchUrl): true
+first rows:
+  BELLAKEO | Peso Pluma, Anitta | 235000 | Search on Spotify
+  FN8 | Arcángel | 650000 | Search on Spotify
+  POR EL CONTRARIO ft. Ángela Aguilar, Leonardo Aguilar | Becky G | ...
+```
+
+### 5. Forward regression
+
+```
+track 4cOdK2wGLETKBW3PvgPWqT?si=abc
+-> clean https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT
+   best dQw4w9WgXcQ, confidence medium, score 1.24
+
+album 6XhjNHCyCDyyGJRM5mg40G
+-> kind album, total 10, matched 10, trackCount 10
+
+playlist 37i9dQZF1DXcBWIGoYBM5M
+-> kind playlist, total 50, matched 48, name Today's Top Hits
+```
+
+### 6. Headless Chrome, reverse results
+
+Measured at 1280 and 390, touch emulation on the phone passes.
+
+```
+desktopTrack   overflow 0  cover loaded 1280px  unnamed buttons 0  history tag YOUTUBE
+phoneTrack     overflow 0  cover loaded 1280px  unnamed buttons 0  controls under 44px 0
+desktopPlaylist overflow 0 cover loaded 480px   unnamed buttons 0  100 rows
+phonePlaylist  overflow 0  cover loaded 480px   unnamed buttons 0  controls under 44px 0
+```
+
+Measured contrast (computed from rendered computed styles):
+
+| Text block | Colour | Background | Ratio |
+|---|---|---|---|
+| result title | #e9edef | #14181b | 15.15 |
+| parsed artist | #98a3a9 | #14181b | 6.93 |
+| facts / duration | #98a3a9 | #14181b | 6.93 |
+| credentials note | #98a3a9 | #14181b | 6.93 |
+| secondary YouTube line | #98a3a9 | #14181b | 6.93 |
+| playlist title | #e9edef | #14181b | 15.15 |
+| playlist stats | #98a3a9 | #14181b | 6.93 |
+| row title | #e9edef | #14181b | 15.15 |
+| row artist | #98a3a9 | #14181b | 6.93 |
+| "Search on Spotify" | #98a3a9 | #14181b | 6.93 |
+| history tag | #98a3a9 | #0b0d0f | 7.55 |
+
+Screenshots:
+
+```
+/home/hermes/workspace/spotify2ytm/.scratch/reverse-shots/desktop-track.png
+/home/hermes/workspace/spotify2ytm/.scratch/reverse-shots/phone-track.png
+/home/hermes/workspace/spotify2ytm/.scratch/reverse-shots/desktop-playlist.png
+/home/hermes/workspace/spotify2ytm/.scratch/reverse-shots/phone-playlist.png
+```
+
+Also exercised the handler directly: reverse YouTube track returns 200 with `s-maxage=1800, stale-while-revalidate=3600`; a YouTube channel URL returns 400 `BAD_INPUT`, JSON only.
+
+### 7. Syntax and files
+
+`node --check` passed on every changed JS/MJS file, including tests and the scratch harness. Final app tree:
+
+```
+README.md
+api/resolve.js
+lib/http.mjs
+lib/resolve.mjs
+lib/similarity.mjs
+lib/spotify-search.mjs
+lib/spotify.mjs
+lib/youtube-link.mjs
+lib/youtube.mjs
+package.json
+public/app.js
+public/favicon.svg
+public/index.html
+public/styles.css
+scripts/probe.mjs
+test/fixtures/spotify-search-rick.json
+test/fixtures/yt-innertube-rick.json
+test/fixtures/yt-search-rick.json
+test/handler.test.mjs
+test/innertube.test.mjs
+test/parse.test.mjs
+test/score.test.mjs
+test/spotify-rank.test.mjs
+test/youtube-link.test.mjs
+vercel.json
+```
+
+No git operations and no deploy were run. Credentials were absent in this environment, so reverse probes return `spotify: null` plus search links; the credential path itself is covered by offline tests with a stubbed token/search exchange, including that neither value appears in any URL or log.

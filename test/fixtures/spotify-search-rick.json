@@ -1,0 +1,74 @@
+{
+  "_fixture": "SHAPE FIXTURE. Hand-built on 2026-12-11 from the documented Spotify Web API /v1/search response shape, because no SPOTIFY_CLIENT_* credentials were available in this build environment. This is not a recorded upstream response; the field names and nesting follow the API docs and the values are the real Rick Astley track's public metadata.",
+  "tracks": {
+    "href": "https://api.spotify.com/v1/search?q=Rick+Astley+Never+Gonna+Give+You+Up&type=track&limit=10",
+    "items": [
+      {
+        "album": {
+          "name": "Whenever You Need Somebody",
+          "images": [
+            { "url": "https://i.scdn.co/image/ab67616d0000b27393652d3b6f6d6c1bd0f1f6c4", "width": 640, "height": 640 },
+            { "url": "https://i.scdn.co/image/ab67616d00001e0293652d3b6f6d6c1bd0f1f6c4", "width": 300, "height": 300 }
+          ]
+        },
+        "artists": [{ "name": "Rick Astley", "id": "0gxyHStUsqpMadRV0Di1Qt" }],
+        "duration_ms": 213560,
+        "explicit": false,
+        "id": "4cOdK2wGLETKBW3PvgPWqT",
+        "name": "Never Gonna Give You Up",
+        "popularity": 82,
+        "external_urls": {
+          "spotify": "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT"
+        }
+      },
+      {
+        "album": {
+          "name": "Never Gonna Give You Up (Live)",
+          "images": []
+        },
+        "artists": [{ "name": "Rick Astley", "id": "0gxyHStUsqpMadRV0Di1Qt" }],
+        "duration_ms": 251000,
+        "explicit": false,
+        "id": "2510000000000000000001",
+        "name": "Never Gonna Give You Up (Live)",
+        "popularity": 20,
+        "external_urls": {
+          "spotify": "https://open.spotify.com/track/2510000000000000000001"
+        }
+      },
+      {
+        "album": {
+          "name": "Karaoke Hits",
+          "images": []
+        },
+        "artists": [{ "name": "The Karaoke Channel", "id": "0000000000000000000001" }],
+        "duration_ms": 213000,
+        "explicit": false,
+        "id": "2130000000000000000001",
+        "name": "Never Gonna Give You Up",
+        "popularity": 4,
+        "external_urls": {
+          "spotify": "https://open.spotify.com/track/2130000000000000000001"
+        }
+      },
+      {
+        "album": {
+          "name": "Reimagined",
+          "images": []
+        },
+        "artists": [{ "name": "Some Cover Band", "id": "0000000000000000000002" }],
+        "duration_ms": 240000,
+        "explicit": false,
+        "id": "2400000000000000000001",
+        "name": "Never Gonna Give You Up (Reimagined)",
+        "popularity": 1,
+        "external_urls": {
+          "spotify": "https://open.spotify.com/track/2400000000000000000001"
+        }
+      }
+    ],
+    "limit": 10,
+    "offset": 0,
+    "total": 4
+  }
+}
