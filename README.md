@@ -4,8 +4,8 @@ Paste a Spotify track, album, playlist or artist link and get the matching YouTu
 link. No login, no API keys, no database.
 
 The page is static. One serverless function does the work: it cleans the Spotify link,
-reads the public Spotify embed metadata, searches YouTube's public results page, and ranks
-the candidates.
+reads the public Spotify embed metadata, searches YouTube through its InnerTube JSON endpoint,
+and ranks the candidates.
 
 ## What it handles
 
